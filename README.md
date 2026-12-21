@@ -63,13 +63,26 @@ print(gen.generate_name(min_length=4, max_length=7))
 
 Voir aussi [`exemple_utilisation.py`](exemple_utilisation.py).
 
+## 🧪 Tests
+
+Le projet inclut une suite de tests (pytest) couvrant les cas nominaux **et** les chemins d'erreur :
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
 ## 📂 Structure du projet
 
 ```
 Generator_Ceramic/
 ├── tile_name_generator.py   # Générateur (chaîne de Markov + CLI)
 ├── exemple_utilisation.py   # Exemple d'utilisation de l'API
+├── tests/
+│   └── test_tile_name_generator.py  # Suite de tests pytest
 ├── requirements.txt         # Aucune dépendance externe
+├── requirements-dev.txt     # Dépendances de développement (pytest)
+├── pyproject.toml           # Métadonnées du projet
 ├── LICENSE                  # Licence MIT
 └── README.md
 ```

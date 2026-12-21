@@ -1,0 +1,13 @@
+[project]
+name = "generator-ceramic"
+version = "1.1.0"
+description = "Générateur de noms de carreaux céramiques (chaîne de Markov) avec descriptions marketing en français"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.8"
+authors = [{ name = "absstudio" }]
+keywords = ["ceramic", "tile", "naming", "markov-chain", "generator"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

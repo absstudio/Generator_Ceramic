@@ -20,7 +20,17 @@ import argparse
 import random
 import sys
 from collections import defaultdict
-from typing import DefaultDict, Iterable, List, Optional, Sequence, Tuple
+from typing import DefaultDict, Iterable, List, NamedTuple, Optional, Sequence
+
+__version__ = "1.1.0"
+
+__all__ = [
+    "EXISTING_NAMES",
+    "THEMES",
+    "Suggestion",
+    "TileNameGenerator",
+    "suggest_names",
+]
 
 # Liste des noms existants (sans doublon)
 EXISTING_NAMES: List[str] = [
@@ -70,6 +80,12 @@ THEMES = {
 MAX_ATTEMPTS = 5000
 
 
+class Suggestion(NamedTuple):
+    """Une suggestion de nom de carreau et sa description marketing."""
+    name: str
+    description: str
+
+
 def _levenshtein(a: str, b: str) -> int:
     """Distance de Levenshtein (édition) entre deux chaînes."""
     if a == b:
@@ -89,6 +105,24 @@ def _levenshtein(a: str, b: str) -> int:
     return previous[-1]
 
 
+def _validate_lengths(min_length: int, max_length: int) -> None:
+    """Valide la plage de longueur demandée (fail fast).
+
+    Raises:
+        ValueError: si la plage est invalide.
+    """
+    if min_length < 1 or max_length < 1:
+        raise ValueError(
+            f"Les longueurs doivent être positives "
+            f"(min_length={min_length}, max_length={max_length})."
+        )
+    if min_length > max_length:
+        raise ValueError(
+            f"min_length ({min_length}) ne peut pas dépasser "
+            f"max_length ({max_length})."
+        )
+
+
 class TileNameGenerator:
     """Générateur de noms basé sur une chaîne de Markov de caractères."""
 
@@ -102,8 +136,19 @@ class TileNameGenerator:
             existing_names: noms de référence (catalogue existant).
                             Par défaut, utilise EXISTING_NAMES.
             seed: graine aléatoire pour des résultats reproductibles.
+
+        Raises:
+            ValueError: si le catalogue fourni est vide.
         """
-        self.names = set(existing_names) if existing_names else set(EXISTING_NAMES)
+        if existing_names is None:
+            self.names = set(EXISTING_NAMES)
+        else:
+            self.names = set(existing_names)
+        if not self.names:
+            raise ValueError(
+                "Le catalogue de référence ne peut pas être vide : "
+                "fournissez au moins un nom existant."
+            )
         self.rng = random.Random(seed)
         self._build_markov_chain()
 
@@ -116,20 +161,20 @@ class TileNameGenerator:
             for current, next_char in zip(name, name[1:]):
                 self.transitions[current][next_char] += 1
 
-    def _generate_candidate(self, min_length: int, max_length: int) -> str:
+    def _generate_candidate(self, name: str, min_length: int, max_length: int) -> str:
         """Produit un candidat de nom (peut être invalide, sera filtré)."""
         target_length = self.rng.randint(min_length, max_length)
         # Budget d'étapes pour garantir la terminaison de la boucle
         for _ in range(target_length * 4):
-            if len(self._current) >= target_length:
+            if len(name) >= target_length:
                 break
-            current = self._current[-1]
+            current = name[-1]
             if current not in self.transitions:
                 break
             choices = list(self.transitions[current].keys())
             weights = list(self.transitions[current].values())
-            self._current += self.rng.choices(choices, weights=weights)[0]
-        return self._current
+            name += self.rng.choices(choices, weights=weights)[0]
+        return name
 
     def _is_valid(self, name: str, min_length: int, max_length: int) -> bool:
         """Vérifie qu'un candidat respecte les critères du catalogue."""
@@ -149,9 +194,7 @@ class TileNameGenerator:
                 return True
         return False
 
-    def generate_name(
-        self, min_length: int = 4, max_length: int = 7
-    ) -> str:
+    def generate_name(self, min_length: int = 4, max_length: int = 7) -> str:
         """Génère un nouveau nom unique avec une longueur variable.
 
         Args:
@@ -159,15 +202,17 @@ class TileNameGenerator:
             max_length: longueur maximale du nom généré.
 
         Raises:
-            ValueError: si min_length > max_length.
+            ValueError: si la plage de longueur est invalide.
             RuntimeError: si aucun nom valide n'a pu être produit.
+
+        Returns:
+            Un nom unique en majuscules.
         """
-        if min_length > max_length:
-            raise ValueError("min_length ne peut pas dépasser max_length")
+        _validate_lengths(min_length, max_length)
 
         for _ in range(MAX_ATTEMPTS):
-            self._current = self.rng.choice(sorted({n[0] for n in self.names}))
-            name = self._generate_candidate(min_length, max_length).upper()
+            start = self.rng.choice(sorted({n[0] for n in self.names}))
+            name = self._generate_candidate(start, min_length, max_length).upper()
             if self._is_valid(name, min_length, max_length) and not self._too_similar(name):
                 return name
         raise RuntimeError(
@@ -182,33 +227,37 @@ class TileNameGenerator:
         inspiration = self.rng.choice(THEMES["inspiration"])
         return f"{style}. {inspiration}, {ambiance}."
 
-    def generate_multiple_names(self, count: int = 5) -> List[Tuple[str, str]]:
+    def generate_multiple_names(self, count: int = 5) -> List[Suggestion]:
         """Génère plusieurs noms uniques avec leurs significations.
 
         Args:
-            count: nombre de suggestions à produire.
+            count: nombre de suggestions à produire (>= 1).
+
+        Raises:
+            ValueError: si count est inférieur à 1.
 
         Returns:
-            Une liste de tuples (nom, description).
+            Une liste de Suggestion (nom, description).
         """
-        suggestions: List[Tuple[str, str]] = []
-        for _ in range(count):
-            name = self.generate_name()
-            suggestions.append((name, self.generate_meaning()))
-        return suggestions
+        if count < 1:
+            raise ValueError(f"count doit être >= 1, reçu {count}.")
+        return [
+            Suggestion(name=self.generate_name(), description=self.generate_meaning())
+            for _ in range(count)
+        ]
 
 
 def suggest_names(
     count: int = 5, seed: Optional[int] = None
-) -> List[Tuple[str, str]]:
+) -> List[Suggestion]:
     """Fonction principale pour suggérer de nouveaux noms.
 
     Args:
-        count: nombre de suggestions.
+        count: nombre de suggestions (>= 1).
         seed: graine aléatoire optionnelle (reproductibilité).
 
     Returns:
-        Une liste de tuples (nom, description).
+        Une liste de Suggestion (nom, description).
     """
     generator = TileNameGenerator(seed=seed)
     return generator.generate_multiple_names(count)
@@ -235,23 +284,38 @@ def _build_parser() -> argparse.ArgumentParser:
         "-s", "--seed", type=int, default=None,
         help="graine aléatoire pour des résultats reproductibles",
     )
+    parser.add_argument(
+        "-V", "--version", action="version",
+        version=f"%(prog)s {__version__}",
+    )
     return parser
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    """Point d'entrée en ligne de commande."""
+    """Point d'entrée en ligne de commande.
+
+    Returns:
+        0 en cas de succès, 1 en cas d'erreur.
+    """
     args = _build_parser().parse_args(argv)
 
-    generator = TileNameGenerator(seed=args.seed)
+    try:
+        _validate_lengths(args.min_length, args.max_length)
+        if args.count < 1:
+            raise ValueError(f"--count doit être >= 1, reçu {args.count}.")
+
+        generator = TileNameGenerator(seed=args.seed)
+        suggestions = generator.generate_multiple_names(args.count)
+    except ValueError as error:
+        print(f"Erreur : {error}", file=sys.stderr)
+        return 1
 
     print("\nCATALOGUE DE CARREAUX CÉRAMIQUES")
     print("=" * 80)
     print(f"{'NOM':<12} | DESCRIPTION")
     print("-" * 80)
-
-    for name, description in generator.generate_multiple_names(args.count):
-        print(f"{name:<12} | {description}")
-
+    for suggestion in suggestions:
+        print(f"{suggestion.name:<12} | {suggestion.description}")
     print("=" * 80)
     return 0
 
