@@ -10,4 +10,5 @@ keywords = ["ceramic", "tile", "naming", "markov-chain", "generator"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-q"
