@@ -1,6 +1,6 @@
 [project]
 name = "generator-ceramic"
-version = "1.1.0"
+version = "1.2.0"
 description = "Générateur de noms de carreaux céramiques (chaîne de Markov) avec descriptions marketing en français"
 readme = "README.md"
 license = { file = "LICENSE" }

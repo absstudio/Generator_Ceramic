@@ -12,6 +12,7 @@ Générateur de noms de carreaux céramiques en Python. À partir de votre catal
 - **Reproductibilité** : graine aléatoire optionnelle (`--seed`) pour obtenir les mêmes suggestions.
 - **Zéro dépendance** : uniquement la bibliothèque standard Python (≥ 3.8).
 - **CLI intégrée** : contrôlez le nombre de suggestions et la longueur des noms.
+- **Interface terminal soignée** : couleurs 256 (terre cuite/sable), descriptions retournées à 64 caractères, mode `--no-color` et respect de `NO_COLOR`, désactivation automatique en sortie redirigée (pipe/fichier).
 
 ## 📦 Installation
 
@@ -40,13 +41,20 @@ python tile_name_generator.py --count 5 --seed 42
 Exemple de sortie :
 
 ```
-CATALOGUE DE CARREAUX CÉRAMIQUES
-================================================================================
-NOM          | DESCRIPTION
---------------------------------------------------------------------------------
-VOLIRA       | Collection inspirée des palais méditerranéens. Évoquant les matières premières nobles, créant un espace moderne et lumineux.
-DUNET        | Série évoquant la pureté du design scandinave. Reprenant les codes de l'architecture moderne, pour une ambiance naturelle et authentique.
-================================================================================
+╔═══════════════════════════════════════════════════╗
+║  Générateur de carreaux céramiques                ║
+║  4 suggestions à partir de 34 noms de référence.  ║
+║  Suggestions reproductibles (seed 42).            ║
+╚═══════════════════════════════════════════════════╝
+
+STIG    Série évoquant la pureté du design scandinave. Évoquant
+        les matières premières nobles, créant une atmosphère zen
+        et épurée.
+AGEN    Collection inspirée des lofts new-yorkais.
+        Réinterprétant les codes du design industriel, pour une
+        ambiance naturelle et authentique.
+
+Astuce : ajoutez --seed 42 pour retrouver exactement ces suggestions.
 ```
 
 ### Comme bibliothèque Python

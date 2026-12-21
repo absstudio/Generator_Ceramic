@@ -17,12 +17,14 @@ Utilisation comme bibliothèque :
 from __future__ import annotations
 
 import argparse
+import os
 import random
 import sys
+import textwrap
 from collections import defaultdict
 from typing import DefaultDict, Iterable, List, NamedTuple, Optional, Sequence
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 __all__ = [
     "EXISTING_NAMES",
@@ -266,6 +268,78 @@ def suggest_names(
     return generator.generate_multiple_names(count)
 
 
+# ------------------------------------------------------------ Interface ----
+# Palette 256 couleurs : terre cuite (accent), sable (noms), gris (métadonnées)
+RESET = "\x1b[0m"
+BOLD = "\x1b[1m"
+ACCENT = "\x1b[38;5;173m"
+SABLE = "\x1b[38;5;180m"
+DIM = "\x1b[38;5;245m"
+ERREUR = "\x1b[38;5;203m"
+
+
+def _use_color(no_color: bool) -> bool:
+    """Décide si la sortie peut utiliser les couleurs ANSI.
+
+    Les couleurs sont désactivées si l'utilisateur le demande (--no-color),
+    si la variable d'environnement NO_COLOR est définie, ou si la sortie
+    est redirigée (fichier, pipe).
+    """
+    if no_color or os.environ.get("NO_COLOR"):
+        return False
+    if os.name == "nt":
+        os.system("")  # Active l'interprétation des séquences ANSI sous Windows
+    return sys.stdout.isatty()
+
+
+def _render(
+    suggestions: Sequence[Suggestion],
+    catalogue_size: int,
+    seed: Optional[int],
+    color: bool,
+) -> None:
+    """Affiche les suggestions dans le terminal."""
+    if color:
+        accent, sable, dim, bold, reset = ACCENT, SABLE, DIM, BOLD, RESET
+    else:
+        accent = sable = dim = bold = reset = ""
+
+    largeur = max(len(s.name) for s in suggestions)
+
+    # En-tête : le cadre porte des informations réelles, pas de la décoration
+    titre = "Générateur de carreaux céramiques"
+    sous_titre = (
+        f"{len(suggestions)} suggestions à partir de {catalogue_size} "
+        f"noms de référence."
+    )
+    if seed is not None:
+        sous_titre += f" Suggestions reproductibles (seed {seed})."
+    lignes = textwrap.wrap(sous_titre, width=58)
+    bord = max([len(titre)] + [len(ligne) for ligne in lignes]) + 4
+
+    print(f"\n{accent}{bold}╔{'═' * bord}╗{reset}")
+    print(f"{accent}{bold}║{reset}  {bold}{titre}{reset}"
+          f"{' ' * (bord - len(titre) - 2)}{accent}{bold}║{reset}")
+    for ligne in lignes:
+        print(f"{accent}{bold}║{reset}  {dim}{ligne}{reset}"
+              f"{' ' * (bord - len(ligne) - 2)}{accent}{bold}║{reset}")
+    print(f"{accent}{bold}╚{'═' * bord}╝{reset}\n")
+
+    # Tableau : noms en colonne fixe, descriptions retournées à 64 caractères
+    for suggestion in suggestions:
+        print(textwrap.fill(
+            suggestion.description,
+            width=64,
+            initial_indent=f"{sable}{suggestion.name:<{largeur}}{reset}  ",
+            subsequent_indent=" " * (largeur + 2),
+        ))
+
+    # Astuce contextuelle : uniquement si les résultats ne sont pas reproductibles
+    if seed is None:
+        print(f"\n{dim}Astuce : ajoutez --seed 42 pour retrouver "
+              f"exactement ces suggestions.{reset}")
+
+
 def _build_parser() -> argparse.ArgumentParser:
     """Construit l'interface en ligne de commande."""
     parser = argparse.ArgumentParser(
@@ -288,6 +362,10 @@ def _build_parser() -> argparse.ArgumentParser:
         help="graine aléatoire pour des résultats reproductibles",
     )
     parser.add_argument(
+        "--no-color", action="store_true",
+        help="désactive les couleurs (automatique si NO_COLOR est défini)",
+    )
+    parser.add_argument(
         "-V", "--version", action="version",
         version=f"%(prog)s {__version__}",
     )
@@ -308,18 +386,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             raise ValueError(f"--count doit être >= 1, reçu {args.count}.")
 
         generator = TileNameGenerator(seed=args.seed)
+        taille_catalogue = len(generator.names)
         suggestions = generator.generate_multiple_names(args.count)
     except ValueError as error:
-        print(f"Erreur : {error}", file=sys.stderr)
+        if _use_color(args.no_color) and sys.stderr.isatty():
+            print(f"{ERREUR}Erreur : {error}{RESET}", file=sys.stderr)
+        else:
+            print(f"Erreur : {error}", file=sys.stderr)
         return 1
 
-    print("\nCATALOGUE DE CARREAUX CÉRAMIQUES")
-    print("=" * 80)
-    print(f"{'NOM':<12} | DESCRIPTION")
-    print("-" * 80)
-    for suggestion in suggestions:
-        print(f"{suggestion.name:<12} | {suggestion.description}")
-    print("=" * 80)
+    _render(suggestions, taille_catalogue, args.seed, _use_color(args.no_color))
     return 0
 
 
