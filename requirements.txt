@@ -1,1 +1,1 @@
-numpy==1.24.3
+# Aucune dépendance externe requise : le projet utilise uniquement la bibliothèque standard Python (>= 3.8).
