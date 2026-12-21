@@ -214,6 +214,9 @@ class TileNameGenerator:
             start = self.rng.choice(sorted({n[0] for n in self.names}))
             name = self._generate_candidate(start, min_length, max_length).upper()
             if self._is_valid(name, min_length, max_length) and not self._too_similar(name):
+                # Mémorisé dans l'instance : garantit l'unicité entre les
+                # appels successifs (generate_multiple_names notamment).
+                self.names.add(name)
                 return name
         raise RuntimeError(
             "Impossible de générer un nom valide : élargissez la plage "
