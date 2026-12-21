@@ -1,5 +1,7 @@
 # Generator Ceramic 🏺
 
+[![Tests](https://github.com/absstudio/Generator_Ceramic/actions/workflows/tests.yml/badge.svg)](https://github.com/absstudio/Generator_Ceramic/actions/workflows/tests.yml)
+
 Générateur de noms de carreaux céramiques en Python. À partir de votre catalogue existant, il invente des **noms de produits plausibles** (chaîne de Markov sur les caractères) et leur associe une **description conceptuelle marketing** en français.
 
 ## ✨ Fonctionnalités
